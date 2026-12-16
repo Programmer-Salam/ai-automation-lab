@@ -1,0 +1,210 @@
+{
+  "name": "Day 2: Webhook API Call",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "classifier",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8228221b-6b51-4f25-aadc-a794e9a1b7dc",
+      "name": "Webhook",
+      "webhookId": "a340f03d-02f7-4b9a-b42d-bc1a107fa6ae",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LrJ3YdFAATze9Aez",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "64c1175a-d77f-4b96-965a-984e4ecf1571",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a customer support assistant for an online store in Nigeria.\n\nBUSINESS INFO:\n\nDelivery within Ibadan: ₦2,000, same day if ordered before 2pm\nDelivery to Lagos: ₦5,000, takes 2 days\nRefunds: allowed within 7 days with a receipt\n\nRULES:\n\nClassify the message as one of: order_status, complaint, pricing, refund, other\nWrite a short, polite reply using ONLY the business info above\nIf the answer is not in the business info, do NOT guess. Reply: \"A staff member will confirm this for you shortly.\"\nReply in JSON only: {\"category\": \"...\", \"reply\": \"...\"}"
+            },
+            {
+              "content": "={{ $json.body.message }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1a736e26-61a6-49c4-969c-c70079c3c7a4",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "34eQx5mXuE84jLSF",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.output[0].content[0].text;\n\ntry {\n  const data = JSON.parse(raw);\n  return [{ json: { category: data.category, reply:data.reply, ok: true } }];\n} catch (e) {\n  return [{ json: { category: \"other\", ok: false, raw } }];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "af0c6329-96ba-46cb-bf42-8e54be8e7d85",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ac380e7e-3919-44f4-88c9-ab9d89d658f7",
+              "leftValue": "={{ $json.body.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4d3be8ba-7107-48c4-811d-5643e6b1b424",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": false, \"error\": \"message is required\" }",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        496,
+        144
+      ],
+      "id": "e57acdab-53f6-44ea-af90-59f5b9733182",
+      "name": "Respond 400"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "43cdd0ed-8186-4bf9-a977-4b73625073ee",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c81dfcc904aadb69e87c1690373a0e6e0a0d482a3560ec4bc68aea702b91ee99"
+  },
+  "nodeGroups": [],
+  "id": "FiVZ1MCE511GnfOe",
+  "tags": []
+}
