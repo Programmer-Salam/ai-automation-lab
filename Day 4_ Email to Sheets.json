@@ -1,0 +1,328 @@
+{
+  "name": "Day 4: Email to Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "-category:promotions -category:social -from:noreply -from:no-reply"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f49fe510-911e-4033-a511-2188f64f8552",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "bJzeQkAgQtxWvkwZ",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You extract information from customer emails for a store.\nReturn JSON only, with these fields:\n{\"category\": \"order_status | complaint | pricing | refund | other\", \"customer_name\": \"\", \"is_customer\": true or false\", \"order_number\": \"\", \"summary\": \"one sentence\", \"suggested_reply\": \"short, polite\"}\nIf a field is not in the email, use \"\" (empty). Never invent names, order numbers, prices or stock.\n\nis_customer is true only if the email is from a person asking about orders, products, prices, delivery, refunds or complaints. Newsletters, security alerts, adverts and automatic notifications are false."
+            },
+            {
+              "content": "={{ $json.snippet }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        272,
+        0
+      ],
+      "id": "e75059d2-2dcf-4333-9dc4-b8286d13f9fb",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "openAiApi": {
+          "id": "34eQx5mXuE84jLSF",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.output[0].content[0].text;\n\ntry {\n  const d = JSON.parse(raw);\n  return [{ json: {\n    is_customer: d.is_customer === true,\n    category: d.category || \"other\",\n    customer_name: d.customer_name || \"\",\n    order_number: d.order_number || \"\",\n    summary: d.summary || \"\",\n    suggested_reply: d.suggested_reply || \"\",\n    ok: true\n  }}];\n} catch (e) {\n  // AI output was broken: keep it, so a human can review it (Part D)\n  return [{ json: {\n    is_customer: true,\n    category: \"other\",\n    summary: \"AI output could not be read\",\n    ok: false,\n    raw\n  }}];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "9676ba15-346d-427f-9685-bf91b5097eb5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1b2_MlxFOVXM_-kpw6gneucuwPm0fhyzZYzNnySLmc3Y",
+          "mode": "list",
+          "cachedResultName": "Customer Inbox",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1b2_MlxFOVXM_-kpw6gneucuwPm0fhyzZYzNnySLmc3Y/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1b2_MlxFOVXM_-kpw6gneucuwPm0fhyzZYzNnySLmc3Y/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "From": "={{ $('Gmail Trigger').item.json.From }}",
+            "Subject": "={{ $('Gmail Trigger').item.json.Subject }}",
+            "Date": "={{ $('Gmail Trigger').item.json.internalDate }}",
+            "Category": "={{ $json.category }}",
+            "Customer Name": "={{ $json.customer_name }}",
+            "Order Number": "={{ $json.order_number }}",
+            "Summary": "={{ $json.summary }}",
+            "Suggested Reply": "={{ $json.suggested_reply }}",
+            "Status": "={{ $json.ok ? \"OK\" : \"NEEDS REVIEW\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order Number",
+              "displayName": "Order Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Suggested Reply",
+              "displayName": "Suggested Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "b53020fe-9a7e-4bba-9ab7-9d0aa5820489",
+      "name": "Append row in sheet",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "x0nWnZG1C1CufbBz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4bca0582-d37b-49c5-93a8-d992c871993e",
+              "leftValue": "={{ $json.is_customer }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        0
+      ],
+      "id": "9f8a9a31-dfbf-484f-b8b8-c3ee2eaa60bd",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "gEQZAQ366oDdDVz0",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "e192c1e3-a7bc-4977-8e05-db3f22d2906b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c81dfcc904aadb69e87c1690373a0e6e0a0d482a3560ec4bc68aea702b91ee99"
+  },
+  "nodeGroups": [],
+  "id": "fYMOPe619zkMKKZ7",
+  "tags": []
+}
